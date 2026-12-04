@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Employee Quiz Builder</title>
+<style>
+  :root { --blue:#1d6fe0; --bg:#f5f7fa; --ok:#1a8f4c; --bad:#c9302c; --line:#dde3ea; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:#1b2430; }
+  main { max-width:760px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { margin:0 0 4px; font-size:1.6rem; }
+  .sub { color:#5a6675; margin:0 0 20px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+  label { display:block; font-weight:600; margin:12px 0 4px; font-size:.9rem; }
+  input, select { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; font-size:1rem; }
+  .row { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  @media (max-width:560px){ .row{ grid-template-columns:1fr; } }
+  button { background:var(--blue); color:#fff; border:0; border-radius:8px; padding:11px 18px; font-size:1rem; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  button.ghost { background:#fff; color:var(--blue); border:1px solid var(--blue); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .chip { background:#eaf2fd; color:var(--blue); border-radius:999px; padding:6px 12px; font-size:.85rem; cursor:pointer; border:0; }
+  .q { font-weight:600; margin:0 0 12px; }
+  .opt { display:block; width:100%; text-align:left; background:#fff; color:inherit; border:1px solid var(--line);
+         border-radius:8px; padding:10px 12px; margin-bottom:8px; }
+  .opt:hover:not(:disabled) { border-color:var(--blue); }
+  .opt.correct { background:#e8f6ee; border-color:var(--ok); }
+  .opt.wrong { background:#fdecea; border-color:var(--bad); }
+  .expl { margin-top:10px; padding:10px 12px; background:#f1f4f8; border-radius:8px; font-size:.92rem; }
+  .meta { color:#5a6675; font-size:.85rem; margin-bottom:8px; }
+  .err { background:#fdecea; color:var(--bad); border:1px solid #f3c4c1; padding:10px 12px; border-radius:8px; }
+  .score { font-size:1.6rem; font-weight:700; }
+  .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin-bottom:12px; }
+  .bar > div { height:100%; background:var(--blue); width:0; transition:width .2s; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Employee Quiz Builder</h1>
+  <p class="sub">Type any property-industry topic and get a ready-to-take quiz.</p>
+
+  <section class="card" id="form-card">
+    <label for="topic">Topic</label>
+    <input id="topic" maxlength="200" placeholder='e.g. "Top skills of a property agent in 2025"'>
+    <div class="chips">
+      <button class="chip" data-topic="Top skills of a property agent in 2025">Top skills of a property agent in 2025</button>
+      <button class="chip" data-topic="Property Market updates in Jakarta">Property Market updates in Jakarta</button>
+      <button class="chip" data-topic="KPR mortgage basics and refinancing (takeover)">KPR &amp; refinancing basics</button>
+    </div>
+    <div class="row">
+      <div><label for="n">Questions</label>
+        <select id="n"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></div>
+      <div><label for="difficulty">Difficulty</label>
+        <select id="difficulty"><option value="mixed">Mixed</option><option value="easy">Easy</option>
+          <option value="medium">Medium</option><option value="hard">Hard</option></select></div>
+      <div><label for="language">Language</label>
+        <select id="language"><option>Indonesian</option><option>English</option></select></div>
+    </div>
+    <p><button id="go">Generate quiz</button></p>
+    <div id="error" class="err hidden"></div>
+  </section>
+
+  <section id="quiz" class="hidden">
+    <h2 id="quiz-title"></h2>
+    <div class="bar"><div id="progress"></div></div>
+    <div id="questions"></div>
+    <div class="card hidden" id="result">
+      <div class="score" id="score"></div>
+      <p id="score-note"></p>
+      <button id="again" class="ghost">Make another quiz</button>
+      <button id="copy" class="ghost">Copy quiz as text</button>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let quiz = null, answered = 0, correct = 0;
+
+document.querySelectorAll(".chip").forEach(c =>
+  c.addEventListener("click", () => { $("topic").value = c.dataset.topic; }));
+
+$("go").addEventListener("click", async () => {
+  const topic = $("topic").value.trim();
+  $("error").classList.add("hidden");
+  if (topic.length < 3) { showError("Please enter a topic."); return; }
+  $("go").disabled = true; $("go").textContent = "Generating...";
+  try {
+    const res = await fetch("/api/generate", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ topic, num_questions: +$("n").value,
+        difficulty: $("difficulty").value, language: $("language").value })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Something went wrong");
+    startQuiz(data);
+  } catch (e) { showError(e.message); }
+  finally { $("go").disabled = false; $("go").textContent = "Generate quiz"; }
+});
+
+function showError(msg) { $("error").textContent = msg; $("error").classList.remove("hidden"); }
+
+function startQuiz(data) {
+  quiz = data; answered = 0; correct = 0;
+  $("quiz-title").textContent = data.title;
+  $("result").classList.add("hidden");
+  $("progress").style.width = "0";
+  const box = $("questions"); box.innerHTML = "";
+  data.questions.forEach((q, qi) => {
+    const card = document.createElement("div"); card.className = "card";
+    const meta = document.createElement("div"); meta.className = "meta";
+    meta.textContent = `Question ${qi + 1} of ${data.questions.length}`;
+    const p = document.createElement("p"); p.className = "q"; p.textContent = q.question;
+    card.append(meta, p);
+    const buttons = q.options.map((text, oi) => {
+      const b = document.createElement("button"); b.className = "opt";
+      b.textContent = String.fromCharCode(65 + oi) + ". " + text;
+      b.addEventListener("click", () => pick(q, buttons, oi, card));
+      card.append(b); return b;
+    });
+    box.append(card);
+  });
+  $("quiz").classList.remove("hidden");
+  $("quiz").scrollIntoView({ behavior: "smooth" });
+}
+
+function pick(q, buttons, chosen, card) {
+  buttons.forEach(b => b.disabled = true);
+  buttons[q.correct_index].classList.add("correct");
+  if (chosen === q.correct_index) correct++; else buttons[chosen].classList.add("wrong");
+  if (q.explanation) {
+    const e = document.createElement("div"); e.className = "expl";
+    e.textContent = q.explanation; card.append(e);
+  }
+  answered++;
+  $("progress").style.width = (answered / quiz.questions.length * 100) + "%";
+  if (answered === quiz.questions.length) finish();
+}
+
+function finish() {
+  const total = quiz.questions.length, pct = Math.round(correct / total * 100);
+  $("score").textContent = `Score: ${correct} / ${total} (${pct}%)`;
+  $("score-note").textContent = pct >= 80 ? "Great job!" : pct >= 50 ? "Good effort, review the explanations above." : "Worth another look at this topic.";
+  $("result").classList.remove("hidden");
+  $("result").scrollIntoView({ behavior: "smooth" });
+}
+
+$("again").addEventListener("click", () => {
+  $("quiz").classList.add("hidden"); window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+$("copy").addEventListener("click", async () => {
+  const text = quiz.title + "\n\n" + quiz.questions.map((q, i) =>
+    `${i + 1}. ${q.question}\n` + q.options.map((o, j) => `   ${String.fromCharCode(65 + j)}. ${o}`).join("\n") +
+    `\n   Answer: ${String.fromCharCode(65 + q.correct_index)}. ${q.explanation}`).join("\n\n");
+  try { await navigator.clipboard.writeText(text); $("copy").textContent = "Copied!"; }
+  catch { $("copy").textContent = "Copy failed"; }
+});
+</script>
+</body>
+</html>
