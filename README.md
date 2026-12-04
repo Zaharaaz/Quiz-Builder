@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Employee Quiz Builder
 
 A small Flask web app that generates multiple-choice quizzes for property-industry employees
