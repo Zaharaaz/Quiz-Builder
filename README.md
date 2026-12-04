@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Employee Quiz Builder
 
 A small Flask web app that generates multiple-choice quizzes for property-industry employees
@@ -74,3 +75,19 @@ Open http://localhost:5000, pick a topic (or click an example chip) and press **
 - No login, storage or per-employee tracking yet. Scores exist only in the browser session.
 - Possible next steps: retrieval from recent property news for fresher questions, saving quizzes and
   shareable links, and employee score tracking.
+=======
+# Employee Quiz Builder (99 Group)
+
+An automated quiz generation web application built for **99 Group** employees to test and reinforce property industry knowledge on demand. Users can enter any real-world property topic—or pick a quick preset—and configure the number of questions, difficulty level, and output language to generate a ready-to-take quiz.
+
+## Key Features
+- **Topic-Driven Generation:** Supports custom property industry topics as well as quick-select presets (e.g., *Top skills of a property agent in 2025*, *Property Market updates in Jakarta*, *KPR & refinancing basics*).
+- **Customizable Quiz Parameters:** Configure question count, difficulty level (e.g., *Easy*), and response language (including *English* and *Indonesian*).
+- **Interactive Quiz Experience:** Generates structured questions (such as *Kuis Pasar Properti Bali*) ready for employee self-assessment.
+
+## Tech Stack & Model
+- **LLM Model:** gemini-3.6-flash 
+- **Application Stack:** Python Flask and HTML.
+
+
+>>>>>>> 4b2d0c0865fc9001ca33dc9c0f6e1673ff887ff2
